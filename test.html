@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Form doctor tests</title>
+<style>body { font: 16px/1.5 system-ui, sans-serif; margin: 24px; } #box { position: absolute; left: 0; top: 0; opacity: 0; } #box * { box-sizing: border-box; } #box input, #box select { font-size: 16px; height: 44px; } #box input[type=checkbox] { width: 13px; height: 13px; } .bad { color: #b00020; font-weight: 700; }</style>
+<h1 id="sum">Running</h1>
+<ol id="out"></ol>
+<div id="box"></div>
+<script src="form-doctor.js"></script>
+<script>
+// name, field HTML, expected problems. Then every suggested change is applied, and only a missing label may be left.
+const L = (text, input) => `<label>${text} ${input}</label>`;
+const CASES = [
+  ["a good email field", L("Email", '<input type="email" autocomplete="email">'), ""],
+  ["small text", L("Email", '<input type="email" autocomplete="email" style="font-size:14px">'), "zoom"],
+  ["small text in a select", L("Size", '<select style="font-size:13px"><option>M</select>'), "zoom"],
+  ["an email field as plain text", L("Email address", '<input autocomplete="email">'), "keyboard"],
+  ["inputmode is fine too", L("Email", '<input inputmode="email" autocomplete="email">'), ""],
+  ["a phone field as plain text", L("Phone", '<input autocomplete="tel">'), "keyboard"],
+  ["a WooCommerce style name", '<label for="billing_phone">Contact</label><input id="billing_phone" name="billing_phone" type="tel" autocomplete="tel">', ""],
+  ["a zip code as a number", L("ZIP code", '<input type="number" autocomplete="postal-code">'), "number"],
+  ["a quantity may be a number", L("Quantity", '<input type="number">'), ""],
+  ["no autocomplete", L("First name", "<input>"), "autofill"],
+  ["autocomplete off", L("City", '<input autocomplete="off">'), "autofill"],
+  ["autocomplete off on the form", `<form autocomplete="off">${L("Last name", "<input>")}</form>`, "autofill"],
+  ["a shipping section token", L("Street address", '<input autocomplete="shipping address-line1">'), ""],
+  ["a discount code needs no autofill", L("Discount code", "<input>"), ""],
+  ["a hotel is not a tel field", L("Hotel", "<input>"), ""],
+  ["a placeholder is not a label", '<input type="email" placeholder="Email" autocomplete="email">', "label"],
+  ["aria-label counts", '<input type="email" aria-label="Email" autocomplete="email">', ""],
+  ["a low field", L("Note", '<input style="height:18px">'), "small"],
+  ["a checkbox with a separate text", '<input type="checkbox"> <span>Email me offers</span>', "label,small"],
+  ["a checkbox inside its label", `<label style="display:block;padding:8px"><input type="checkbox"> Send me offers</label>`, ""],
+  ["hidden fields are skipped", '<input type="hidden" name="email"><input name="email" style="display:none">', ""],
+  ["everything wrong", '<input name="email" placeholder="Email" style="font-size:12px;height:20px">', "zoom,keyboard,autofill,label,small"]
+];
+const box = document.getElementById("box");
+let bad = 0;
+for (const [title, html, want] of CASES) {
+  box.innerHTML = html;
+  const found = formDoctor.check(box), got = found.map((x) => x.id).join();
+  for (const { element, set, css } of found) {
+    for (const [k, v] of Object.entries(set || {})) element.setAttribute(k, v);
+    if (css) element.style.cssText += ";" + css;
+  }
+  const left = formDoctor.check(box).map((x) => x.id).filter((id) => id !== "label").join();
+  const good = got === want && !left;
+  if (!good) bad++;
+  document.getElementById("out").insertAdjacentHTML("beforeend", `<li class="${good ? "" : "bad"}">${title}${good ? "" : ` (got "${got}", left after the fix: "${left}")`}</li>`);
+}
+box.remove();
+document.getElementById("sum").textContent = bad ? `${bad} of ${CASES.length} failed` : `All ${CASES.length} tests pass`;
+</script>
